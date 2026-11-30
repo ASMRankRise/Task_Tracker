@@ -441,6 +441,7 @@ export function Icon({
 }
 
 // Named Icon helper exports
+export const CheckIcon = (props) => <Icon name="check" {...props} />;
 export const CheckCircleIcon = (props) => <Icon name="checkCircle" {...props} />;
 export const AlertTriangleIcon = (props) => <Icon name="alertTriangle" {...props} />;
 export const AlertCircleIcon = (props) => <Icon name="alertCircle" {...props} />;

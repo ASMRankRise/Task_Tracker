@@ -54,6 +54,7 @@ export function ChatProvider({ children }) {
   const [hasMoreByConv, setHasMoreByConv] = useState({});
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [chatUsers, setChatUsers] = useState([]);
+  const [loadingChatUsers, setLoadingChatUsers] = useState(false);
   const [onlineIds, setOnlineIds] = useState([]);
   const [wsConnected, setWsConnected] = useState(false);
   const [typingByConv, setTypingByConv] = useState({});
@@ -108,6 +109,7 @@ export function ChatProvider({ children }) {
 
   const loadChatUsers = useCallback(async () => {
     if (!currentUserId) return [];
+    setLoadingChatUsers(true);
     try {
       const res = await api.get("/chat/users");
       const users = Array.isArray(res.data?.users) ? res.data.users : [];
@@ -119,6 +121,8 @@ export function ChatProvider({ children }) {
     } catch (err) {
       console.error("[Chat] Load chat users failed:", err);
       return [];
+    } finally {
+      setLoadingChatUsers(false);
     }
   }, [currentUserId]);
 
@@ -673,6 +677,7 @@ export function ChatProvider({ children }) {
       hasMoreByConv,
       loadingMessages,
       chatUsers,
+      loadingChatUsers,
       onlineIds,
       wsConnected,
       typingByConv,
@@ -704,6 +709,7 @@ export function ChatProvider({ children }) {
       hasMoreByConv,
       loadingMessages,
       chatUsers,
+      loadingChatUsers,
       onlineIds,
       wsConnected,
       typingByConv,

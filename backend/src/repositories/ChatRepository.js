@@ -332,6 +332,22 @@ const ChatRepository = {
     return toPublicUser(row);
   },
 
+  async findUsersWithEmailsByIds(userIds = []) {
+    await ensureChatSchema();
+    const usersMap = await getUsersByIds(userIds);
+    const result = [];
+    for (const u of usersMap.values()) {
+      if (!u) continue;
+      result.push({
+        _id: String(u._id || u.id),
+        name: u.name || "Team Member",
+        email: u.email || "",
+        role: u.role || "user",
+      });
+    }
+    return result;
+  },
+
   async listConversationsForUser(userId, role) {
     const db = await ensureChatSchema();
     const uid = String(userId);
