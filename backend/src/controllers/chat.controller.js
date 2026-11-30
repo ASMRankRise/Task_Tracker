@@ -4,6 +4,7 @@ const Task = require("../models/Task");
 const Project = require("../models/Project");
 const ChatRepository = require("../repositories/ChatRepository");
 const chatBroker = require("../realtime/chatBroker");
+const mailer = require("../config/mailer");
 const { isValidStickerId } = require("../config/stickers");
 
 const MAX_MESSAGE_LENGTH = 4000;
@@ -217,8 +218,15 @@ const createGroupConversation = async (req, res) => {
       return res.status(400).json({ message: "participantIds must be an array" });
     }
 
-    const validIds = [...new Set(participantIds.filter(isValidId).map(String))];
-    const others = validIds.filter((id) => id !== String(req.user.userId));
+    const candidateIds = [
+      ...new Set(
+        participantIds
+          .filter((id) => typeof id === "string" || typeof id === "number")
+          .map((id) => String(id).trim())
+          .filter(Boolean),
+      ),
+    ];
+    const others = candidateIds.filter((id) => id !== String(req.user.userId));
     if (others.length === 0) {
       return res.status(400).json({
         message: "Select at least one team member to create a group",
@@ -226,7 +234,7 @@ const createGroupConversation = async (req, res) => {
     }
 
     const allUsers = await ChatRepository.listUsersForChat();
-    const userSet = new Set(allUsers.map((u) => u._id));
+    const userSet = new Set(allUsers.map((u) => String(u._id)));
     const invalidId = others.find((id) => !userSet.has(id));
     if (invalidId) {
       return res.status(404).json({ message: "One or more selected members were not found" });
@@ -243,6 +251,34 @@ const createGroupConversation = async (req, res) => {
       type: "chat:conversation_created",
       conversation,
     });
+
+    try {
+      const usersWithEmails =
+        typeof ChatRepository.findUsersWithEmailsByIds === "function"
+          ? await ChatRepository.findUsersWithEmailsByIds([req.user.userId, ...others])
+          : [];
+      const creatorIdStr = String(req.user.userId);
+      const creatorUser =
+        usersWithEmails.find((u) => String(u._id) === creatorIdStr) ||
+        (conversation.participants || []).find((p) => String(p._id) === creatorIdStr);
+      const otherSet = new Set(others.map(String));
+      const emailRecipients = usersWithEmails.filter((u) => otherSet.has(String(u._id)));
+      const memberNames = (conversation.participants || [])
+        .map((p) => p?.name)
+        .filter(Boolean);
+
+      if (emailRecipients.length > 0 && typeof mailer.sendGroupCreatedEmails === "function") {
+        await mailer.sendGroupCreatedEmails({
+          recipients: emailRecipients,
+          groupName: conversation.name || trimmedName,
+          createdBy: creatorUser?.name || "Team Member",
+          memberNames,
+          conversationId: conversation._id,
+        });
+      }
+    } catch (emailErr) {
+      console.warn("[Chat] Group creation email notification error:", emailErr?.message || emailErr);
+    }
 
     return res.status(201).json({ conversation });
   } catch (error) {

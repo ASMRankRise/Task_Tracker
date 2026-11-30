@@ -20,7 +20,7 @@ export function ChatPage({ user }) {
   const { user: authUser } = useAuth();
   const effectiveUser = user || authUser;
   const currentUserId = getEntityId(effectiveUser);
-  const { error: toastError } = useToast();
+  const { error: toastError, success: toastSuccess } = useToast();
 
   const {
     conversations,
@@ -31,6 +31,7 @@ export function ChatPage({ user }) {
     hasMoreByConv,
     loadingMessages,
     chatUsers,
+    loadingChatUsers,
     onlineIds,
     wsConnected,
     typingByConv,
@@ -217,6 +218,7 @@ export function ChatPage({ user }) {
     if (conv?._id) {
       setActiveConversationId(conv._id);
       setMobileShowThread(true);
+      toastSuccess(`Group "${conv.name || name}" created`);
     }
   };
 
@@ -344,6 +346,8 @@ export function ChatPage({ user }) {
         isOpen={newChatOpen}
         onClose={() => setNewChatOpen(false)}
         users={chatUsers}
+        loadingUsers={loadingChatUsers}
+        onReloadUsers={loadChatUsers}
         onlineIds={onlineIds}
         currentUserId={currentUserId}
         onStartDirect={handleStartDirect}

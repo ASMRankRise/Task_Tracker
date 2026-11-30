@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const chatController = require("../src/controllers/chat.controller");
 const ChatRepository = require("../src/repositories/ChatRepository");
 const chatBroker = require("../src/realtime/chatBroker");
+const mailer = require("../src/config/mailer");
 const Task = require("../src/models/Task");
 const Project = require("../src/models/Project");
 
@@ -59,6 +60,7 @@ async function runTests() {
   const origRepo = { ...ChatRepository };
   const origBroadcast = chatBroker.broadcastToUsers;
   const origGetOnline = chatBroker.getOnlineUserIds;
+  const origSendGroupEmails = mailer.sendGroupCreatedEmails;
   const origTaskFindById = Task.findById;
   const origProjFindById = Project.findById;
 
@@ -137,18 +139,35 @@ async function runTests() {
     assert(lastBroadcast.recipientIds.includes(userBId));
   });
 
-  await test("4. createGroupConversation validates group name & participants", async () => {
+  await test("4. createGroupConversation validates group name, participants & sends emails to added members", async () => {
     ChatRepository.listUsersForChat = async () => [
       { _id: userAId, name: "Alice" },
       { _id: userBId, name: "Bob" },
       { _id: userCId, name: "Charlie" },
     ];
+    ChatRepository.findUsersWithEmailsByIds = async () => [
+      { _id: userAId, name: "Alice", email: "alice@example.com", role: "user" },
+      { _id: userBId, name: "Bob", email: "bob@example.com", role: "admin" },
+      { _id: userCId, name: "Charlie", email: "charlie@example.com", role: "user" },
+    ];
     ChatRepository.createGroupConversation = async (creatorId, name, others) => ({
       _id: convId,
       type: "group",
       name,
-      participants: [creatorId, ...others].map((id) => ({ _id: id, name: "Member" })),
+      participants: [
+        { _id: creatorId, name: "Alice" },
+        ...others.map((id) => ({
+          _id: id,
+          name: id === userBId ? "Bob" : "Charlie",
+        })),
+      ],
     });
+
+    let lastEmailPayload = null;
+    mailer.sendGroupCreatedEmails = async (payload) => {
+      lastEmailPayload = payload;
+      return [];
+    };
 
     const reqBad = {
       user: { userId: userAId, role: "user" },
@@ -168,6 +187,22 @@ async function runTests() {
     assert.strictEqual(resOk.statusCode, 201);
     assert.strictEqual(resOk.data.conversation.name, "Design Sync");
     assert.strictEqual(lastBroadcast.recipientIds.length, 3);
+    assert(lastEmailPayload, "Expected sendGroupCreatedEmails to be called");
+    assert.strictEqual(lastEmailPayload.groupName, "Design Sync");
+    assert.strictEqual(lastEmailPayload.createdBy, "Alice");
+    assert.strictEqual(lastEmailPayload.conversationId, convId);
+    assert.deepStrictEqual(
+      lastEmailPayload.recipients.map((r) => r.email),
+      ["bob@example.com", "charlie@example.com"],
+    );
+
+    // Email failure should never break group creation
+    mailer.sendGroupCreatedEmails = async () => {
+      throw new Error("SMTP unavailable");
+    };
+    const resResilient = createMockRes();
+    await chatController.createGroupConversation(reqOk, resResilient);
+    assert.strictEqual(resResilient.statusCode, 201);
   });
 
   await test("5. sendMessage enforces membership, validates task link, saves & broadcasts", async () => {
@@ -517,6 +552,7 @@ async function runTests() {
   Object.assign(ChatRepository, origRepo);
   chatBroker.broadcastToUsers = origBroadcast;
   chatBroker.getOnlineUserIds = origGetOnline;
+  mailer.sendGroupCreatedEmails = origSendGroupEmails;
   Task.findById = origTaskFindById;
   Project.findById = origProjFindById;
   if (origJwtSecret === undefined) delete process.env.JWT_SECRET;
