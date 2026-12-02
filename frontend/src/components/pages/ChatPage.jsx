@@ -109,7 +109,7 @@ export function ChatPage({ user }) {
     toastError,
   ]);
 
-  // On desktop, auto-select the most recent conversation if none selected
+  // On tablet/desktop (md+), auto-select the most recent conversation if none selected
   useEffect(() => {
     if (
       !activeConversationId &&
@@ -117,7 +117,7 @@ export function ChatPage({ user }) {
       !routeConvId &&
       conversations.length > 0 &&
       typeof window !== "undefined" &&
-      window.innerWidth >= 1024
+      window.innerWidth >= 768
     ) {
       setActiveConversationId(conversations[0]._id);
     }
@@ -263,11 +263,11 @@ export function ChatPage({ user }) {
   };
 
   return (
-    <div className="h-[calc(100vh-8.25rem)] min-h-[520px] rounded-lg border border-border bg-surface shadow-subtle overflow-hidden flex flex-col lg:grid lg:grid-cols-12">
+    <div className="-m-4 h-[calc(100dvh-3.5rem)] sm:m-0 sm:h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-7rem)] sm:min-h-[460px] rounded-none sm:rounded-lg border-0 sm:border sm:border-border bg-surface shadow-none sm:shadow-subtle overflow-hidden flex flex-col md:flex-row">
       {/* Left Sidebar: Conversations */}
       <div
-        className={`h-full min-h-0 lg:col-span-4 xl:col-span-3 ${
-          mobileShowThread ? "hidden lg:block" : "flex-1 block"
+        className={`h-full min-h-0 w-full md:w-72 lg:w-80 xl:w-[330px] md:shrink-0 ${
+          mobileShowThread ? "hidden md:block" : "flex-1 md:flex-none block"
         }`}
       >
         <ConversationList
@@ -288,8 +288,8 @@ export function ChatPage({ user }) {
 
       {/* Right Pane: Thread & Composer */}
       <div
-        className={`h-full min-h-0 flex-col lg:col-span-8 xl:col-span-9 ${
-          mobileShowThread ? "flex flex-1" : "hidden lg:flex"
+        className={`h-full min-h-0 min-w-0 flex-1 flex-col ${
+          mobileShowThread ? "flex" : "hidden md:flex"
         }`}
       >
         <div className="flex-1 min-h-0">

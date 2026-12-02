@@ -1,9 +1,13 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import api from "../../services/api";
 import Modal from "../common/Modal";
 import Alert from "../common/Alert";
 import { PlusIcon } from "../common/Icons";
 import { useAuth } from "../../context/AuthContext";
+
+const EXTRA_TASK_VALUE = "__extra__";
+const EXTRA_TASKS_PROJECT_NAME = "Extra / General Tasks";
 
 function getDefaultDeadline() {
   const today = new Date();
@@ -67,22 +71,55 @@ export function CreateTaskModal({
 
   const currentUserId = getEntityId(effectiveUser);
   const isSuperAdmin = effectiveUser?.role === "superadmin";
+  const isElevated = effectiveUser?.role === "admin" || isSuperAdmin;
+  const [allOrgUsers, setAllOrgUsers] = useState([]);
+
+  const regularProjects = useMemo(
+    () => projects.filter((p) => p?.name !== EXTRA_TASKS_PROJECT_NAME),
+    [projects],
+  );
+
+  useEffect(() => {
+    if (!isOpen || !isElevated) return;
+    let active = true;
+    api
+      .get("/admin/users")
+      .then((res) => {
+        if (active && Array.isArray(res.data?.users)) {
+          setAllOrgUsers(res.data.users);
+        }
+      })
+      .catch(() => {
+        // Fallback to members collected from projects
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isElevated]);
 
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       nextId.current = 1;
-      setTasks([
-        createTaskDraft("task-1", projects.length === 1 ? getEntityId(projects[0]) : ""),
-      ]);
+      const defaultProject =
+        regularProjects.length === 1
+          ? getEntityId(regularProjects[0])
+          : regularProjects.length === 0 && isElevated
+            ? EXTRA_TASK_VALUE
+            : "";
+      setTasks([createTaskDraft("task-1", defaultProject)]);
       setActiveTask("task-1");
       setValidationError("");
     }
     wasOpenRef.current = isOpen;
-  }, [isOpen, projects]);
+  }, [isOpen, regularProjects, isElevated]);
 
   useEffect(() => {
     setTasks((previous) =>
       previous.map((task) => {
+        if (task.project === EXTRA_TASK_VALUE) {
+          return isElevated ? task : { ...task, project: "", assignedTo: "" };
+        }
+
         if (
           task.project &&
           !projects.some((project) => getEntityId(project) === task.project)
@@ -90,14 +127,14 @@ export function CreateTaskModal({
           return { ...task, project: "", assignedTo: "" };
         }
 
-        if (!task.project && projects.length === 1) {
-          return { ...task, project: getEntityId(projects[0]) };
+        if (!task.project && regularProjects.length === 1 && !isElevated) {
+          return { ...task, project: getEntityId(regularProjects[0]) };
         }
 
         return task;
       }),
     );
-  }, [projects]);
+  }, [projects, regularProjects, isElevated]);
 
   const updateTask = (taskId, changes) => {
     setTasks((previous) =>
@@ -131,6 +168,21 @@ export function CreateTaskModal({
   };
 
   const getTaskDetails = (task) => {
+    if (task.project === EXTRA_TASK_VALUE) {
+      const uniqueOrgMembers = allOrgUsers.filter(
+        (member, index, members) =>
+          member?.email &&
+          members.findIndex(
+            (item) => item.email?.toLowerCase() === member.email.toLowerCase(),
+          ) === index,
+      );
+      return {
+        projectMembers: uniqueOrgMembers,
+        canCreate: isElevated,
+        isExtra: true,
+      };
+    }
+
     const selectedProject = projects.find(
       (item) => getEntityId(item) === String(task.project),
     );
@@ -165,7 +217,7 @@ export function CreateTaskModal({
         ) === index,
     );
 
-    return { projectMembers, canCreate };
+    return { projectMembers, canCreate, isExtra: false };
   };
 
   const validateTask = (task, index = 0) => {
@@ -217,19 +269,22 @@ export function CreateTaskModal({
       return;
     }
 
-    const payloads = validatedTasks.map((task) => ({
-      title: task.title.trim(),
-      description: task.description.trim(),
-      priority: task.priority,
-      status: task.status,
-      project: task.project,
-      ...(task.assignedTo === "ALL"
-        ? { assignToAll: true }
-        : { assignedTo: [task.assignedTo] }),
-      ...(task.dueDate && toSafeIso(task.dueDate)
-        ? { dueDate: toSafeIso(task.dueDate) }
-        : {}),
-    }));
+    const payloads = validatedTasks.map((task) => {
+      const isExtra = task.project === EXTRA_TASK_VALUE;
+      return {
+        title: task.title.trim(),
+        description: task.description.trim(),
+        priority: task.priority,
+        status: task.status,
+        ...(isExtra ? { isExtraTask: true } : { project: task.project }),
+        ...(task.assignedTo === "ALL"
+          ? { assignToAll: true }
+          : { assignedTo: [task.assignedTo] }),
+        ...(task.dueDate && toSafeIso(task.dueDate)
+          ? { dueDate: toSafeIso(task.dueDate) }
+          : {}),
+      };
+    });
 
     setSubmitting(true);
 
@@ -280,7 +335,7 @@ export function CreateTaskModal({
       subtitle="Add work items, set deadlines, and assign team members."
       size="lg"
     >
-      {projects.length === 0 ? (
+      {projects.length === 0 && !isElevated ? (
         <div className="rounded-lg border border-border bg-surface-subtle p-4 text-center text-sm text-text-secondary">
           <p className="font-medium text-text-primary">
             No active projects available.
@@ -376,7 +431,12 @@ export function CreateTaskModal({
                           className="h-9 w-full rounded-md border border-border bg-surface px-3 text-[13px] text-text-primary outline-none focus:border-brand"
                         >
                           <option value="">Select project...</option>
-                          {projects.map((project) => (
+                          {isElevated && (
+                            <option value={EXTRA_TASK_VALUE}>
+                              Extra / General Task (No Project)
+                            </option>
+                          )}
+                          {regularProjects.map((project) => (
                             <option
                               key={getEntityId(project)}
                               value={getEntityId(project)}

@@ -43,7 +43,7 @@ export function DashboardLayout({ children }) {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas text-text-primary antialiased selection:bg-brand/15 selection:text-brand transition-colors">
+    <div className="flex h-dvh overflow-hidden bg-canvas text-text-primary antialiased selection:bg-brand/15 selection:text-brand transition-colors">
       {/* Sidebar Navigation */}
       <Sidebar
         user={user}

@@ -4,25 +4,21 @@ import { useNavigate } from "react-router-dom";
 import { Avatar, AvatarGroup } from "../common/Avatar";
 import Button from "../common/Button";
 import {
-  CalendarIcon,
   TrashIcon,
   ArrowLeftIcon,
   KanbanIcon,
-  TableIcon,
+  ListIcon,
   UserPlusIcon,
   PlusIcon,
   UsersIcon,
   MessageSquareIcon,
 } from "../common/Icons";
-import KanbanBoard from "../tasks/KanbanBoard";
+import TaskList from "../tasks/TaskList";
 import CreateTaskModal from "../tasks/CreateTaskModal";
 import TaskDetailModal from "../tasks/TaskDetailModal";
-import TaskStatusDropdown from "../tasks/TaskStatusDropdown";
-import TaskPriorityDropdown from "../tasks/TaskPriorityDropdown";
 import MemberManagementModal from "./MemberManagementModal";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
-import { getAssigneeDisplay, getTaskPermissions } from "../../utils/taskPermissions";
 
 export function ProjectWorkspace({
   project,
@@ -43,7 +39,7 @@ export function ProjectWorkspace({
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
   const [activeTab, setActiveTab] = useState("tasks");
-  const [taskViewMode, setTaskViewMode] = useState("board");
+  const [taskViewMode, setTaskViewMode] = useState("list");
   const [createTaskModalOpen, setCreateTaskModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [memberModalOpen, setMemberModalOpen] = useState(false);
@@ -403,6 +399,18 @@ export function ProjectWorkspace({
             <div className="inline-flex rounded-md border border-border bg-surface-subtle p-0.5 text-[13px]">
               <button
                 type="button"
+                onClick={() => setTaskViewMode("list")}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${taskViewMode === "list"
+                  ? "bg-surface text-text-primary shadow-subtle"
+                  : "text-text-secondary hover:text-text-primary"
+                  }`}
+              >
+                <ListIcon className="h-3.5 w-3.5" />
+                <span>List</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setTaskViewMode("board")}
                 className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${taskViewMode === "board"
                   ? "bg-surface text-text-primary shadow-subtle"
@@ -411,18 +419,6 @@ export function ProjectWorkspace({
               >
                 <KanbanIcon className="h-3.5 w-3.5" />
                 <span>Board</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTaskViewMode("table")}
-                className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${taskViewMode === "table"
-                  ? "bg-surface text-text-primary shadow-subtle"
-                  : "text-text-secondary hover:text-text-primary"
-                  }`}
-              >
-                <TableIcon className="h-3.5 w-3.5" />
-                <span>Table</span>
               </button>
             </div>
           </div>
@@ -449,165 +445,22 @@ export function ProjectWorkspace({
                 </div>
               )}
             </div>
-          ) : taskViewMode === "board" ? (
-            <KanbanBoard
+          ) : (
+            <TaskList
               tasks={projectTasks}
               projects={[project]}
               user={effectiveUser}
               onUpdate={onTaskUpdate}
               onDelete={onTaskDelete}
-              onClick={(task) => setSelectedTask(task)}
+              onTaskClick={(task) => setSelectedTask(task)}
+              onRestrictedClick={() =>
+                toastError(
+                  "Members can only view task details for tasks assigned to them"
+                )
+              }
+              viewMode={taskViewMode === "board" ? "kanban" : "list"}
+              hideProjectColumn
             />
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-subtle">
-              <table className="w-full text-left text-sm text-text-primary">
-                <thead className="border-b border-border bg-surface-subtle/70 text-[12px] font-semibold text-text-secondary">
-                  <tr>
-                    <th className="px-4 py-3">Task</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Priority</th>
-                    <th className="px-4 py-3">Assignees</th>
-                    <th className="px-4 py-3">Due date</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-border-subtle">
-                  {projectTasks.map((t) => {
-                    const {
-                      assignedUsers,
-                      fullLabel: allWorkersLabel,
-                    } = getAssigneeDisplay(t, project);
-
-                    const {
-                      canView,
-                      canChangeStatus,
-                      canChangePriority,
-                      canDeleteTask,
-                    } = getTaskPermissions(t, project, effectiveUser);
-
-                    return (
-                      <tr
-                        key={t._id || t.id}
-                        onClick={() => {
-                          if (canView) {
-                            setSelectedTask(t);
-                          } else {
-                            toastError(
-                              "Members can only view task details for tasks assigned to them"
-                            );
-                          }
-                        }}
-                        className={`${canView
-                          ? "hover:bg-surface-subtle/50 cursor-pointer"
-                          : "opacity-85 cursor-default"
-                          } transition-colors`}
-                      >
-                        <td className="px-4 py-3 max-w-[280px]">
-                          <div className="font-medium text-text-primary truncate">
-                            {t.title}
-                          </div>
-                          {t.description && (
-                            <div className="text-[12px] text-text-secondary truncate mt-0.5">
-                              {t.description}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="px-4 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <TaskStatusDropdown
-                            status={t.status}
-                            canEdit={canChangeStatus}
-                            onUpdate={(newStatus) =>
-                              onTaskUpdate?.(t._id || t.id, { status: newStatus })
-                            }
-                            size="xs"
-                          />
-                        </td>
-
-                        <td className="px-4 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <TaskPriorityDropdown
-                            priority={t.priority}
-                            canEdit={canChangePriority}
-                            onUpdate={(newPriority) =>
-                              onTaskUpdate?.(t._id || t.id, { priority: newPriority })
-                            }
-                            size="xs"
-                          />
-                        </td>
-
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {assignedUsers.length > 0 ? (
-                            <div
-                              className="flex items-center gap-2 max-w-[200px]"
-                              title={allWorkersLabel}
-                            >
-                              <AvatarGroup users={assignedUsers} size="xs" max={3} />
-                              <span className="truncate text-[13px] font-medium text-text-primary">
-                                {allWorkersLabel}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-[12px] text-text-tertiary">Unassigned</span>
-                          )}
-                        </td>
-
-                        <td className="px-4 py-3 whitespace-nowrap text-[12px] text-text-secondary">
-                          {t.dueDate ? (
-                            <span className="flex items-center gap-1.5">
-                              <CalendarIcon className="w-3.5 h-3.5 text-text-tertiary" />
-                              {new Date(t.dueDate).toLocaleString(undefined, {
-                                month: "short",
-                                day: "numeric",
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                          ) : (
-                            <span className="text-text-tertiary">No deadline</span>
-                          )}
-                        </td>
-
-                        <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex items-center gap-2">
-                            {canView ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedTask(t);
-                                }}
-                                className="text-[13px] font-medium text-brand hover:underline cursor-pointer"
-                              >
-                                View
-                              </button>
-                            ) : (
-                              <span className="text-[12px] text-text-tertiary italic">
-                                Restricted
-                              </span>
-                            )}
-                            {canDeleteTask && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (window.confirm(`Delete task "${t.title}"?`)) {
-                                    onTaskDelete?.(t._id || t.id);
-                                  }
-                                }}
-                                className="rounded p-1 text-text-tertiary hover:text-[#991B1B] hover:bg-[#FEF2F2] dark:hover:bg-[#3B0D0D] dark:hover:text-[#F87171] transition-colors cursor-pointer"
-                                title="Delete task"
-                              >
-                                <TrashIcon className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
           )}
         </div>
       )}

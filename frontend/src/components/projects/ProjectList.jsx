@@ -8,7 +8,7 @@ import {
   EditIcon,
   TrashIcon,
   SearchIcon,
-  ArrowRightIcon,
+  ChevronRightIcon,
   CalendarIcon,
 } from "../common/Icons";
 import MemberManagementModal from "./MemberManagementModal";
@@ -130,7 +130,7 @@ export function ProjectList({
       {error && <Alert type="error" message={error} />}
       {success && <Alert type="success" message={success} />}
 
-      {/* Grid or Empty State */}
+      {/* Responsive List or Empty State */}
       {loading && projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-14 text-center">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
@@ -151,163 +151,261 @@ export function ProjectList({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredProjects.map((project) => {
-            const pId = getId(project);
-            const owner = project.owner;
-            const members = Array.isArray(project.members) ? project.members : [];
-            const canEdit = canManage(project);
-            const isOwner = isProjectOwner(project);
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-subtle">
+          {/* Desktop Column Header */}
+          <div className="hidden lg:grid lg:grid-cols-[minmax(0,2.4fr)_110px_minmax(130px,1.15fr)_minmax(150px,1.3fr)_120px] items-center gap-4 border-b border-border bg-surface-subtle/60 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">
+            <div>Project</div>
+            <div>Role</div>
+            <div>Team &amp; Lead</div>
+            <div>Progress</div>
+            <div className="text-right">Actions</div>
+          </div>
 
-            // Calculate task progress for this project
-            const projTasks = tasks.filter((t) => String(getId(t.project)) === String(pId));
-            const totalProjTasks = projTasks.length;
-            const doneProjTasks = projTasks.filter(
-              (t) => t.status === "completed" || t.status === "done"
-            ).length;
-            const progress = totalProjTasks > 0 ? Math.round((doneProjTasks / totalProjTasks) * 100) : 0;
+          <ul className="divide-y divide-border-subtle">
+            {filteredProjects.map((project) => {
+              const pId = getId(project);
+              const owner = project.owner;
+              const ownerName =
+                owner?.name?.split(" ")[0] || owner?.email?.split("@")[0] || "User";
+              const members = Array.isArray(project.members) ? project.members : [];
+              const canEdit = canManage(project);
+              const isOwner = isProjectOwner(project);
+              const isHead = isProjectHead(project);
 
-            return (
-              <article
-                key={pId}
-                onClick={() => onSelectProject?.(project)}
-                className="group relative flex flex-col justify-between rounded-lg border border-border bg-surface p-4 shadow-subtle transition-colors hover:border-brand/40 hover:bg-surface-subtle/30 cursor-pointer text-left"
-              >
-                <div>
-                  {/* Top Bar: Icon, Name & Badges */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-semibold text-text-primary group-hover:text-brand transition-colors truncate font-heading">
-                        {project.name}
-                      </h3>
-                      <p className="text-[12px] text-text-tertiary flex items-center gap-1.5 mt-0.5">
-                        <CalendarIcon className="w-3.5 h-3.5 text-text-tertiary" />
-                        <span>
-                          {project.createdAt
-                            ? new Date(project.createdAt).toLocaleDateString()
-                            : "Active"}
-                        </span>
-                      </p>
-                    </div>
+              // Calculate task progress for this project
+              const now = new Date();
+              const projTasks = tasks.filter(
+                (t) => String(getId(t.project)) === String(pId)
+              );
+              const totalProjTasks = projTasks.length;
+              const doneProjTasks = projTasks.filter(
+                (t) => t.status === "completed" || t.status === "done"
+              ).length;
+              const overdueProjTasks = projTasks.filter(
+                (t) =>
+                  t.dueDate &&
+                  new Date(t.dueDate) < now &&
+                  t.status !== "completed" &&
+                  t.status !== "done"
+              ).length;
+              const progress =
+                totalProjTasks > 0
+                  ? Math.round((doneProjTasks / totalProjTasks) * 100)
+                  : 0;
 
-                    {isOwner ? (
-                      <span className="shrink-0 rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[12px] font-medium text-text-secondary">
-                        Owner
-                      </span>
-                    ) : isProjectHead(project) ? (
-                      <span className="shrink-0 rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[12px] font-medium text-brand border-brand/30">
-                        Project Head
-                      </span>
-                    ) : (
-                      <span className="shrink-0 rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[12px] font-medium text-text-secondary">
-                        Member
-                      </span>
-                    )}
-                  </div>
+              const roleLabel = isOwner
+                ? "Owner"
+                : isHead
+                  ? "Project Head"
+                  : "Member";
+              const roleClass = isOwner
+                ? "bg-brand/10 text-brand border-brand/25"
+                : isHead
+                  ? "bg-accent-subtle/60 text-accent-text border-accent/25"
+                  : "bg-surface-subtle text-text-secondary border-border";
 
-                  {/* Description */}
-                  <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-text-secondary min-h-[36px]">
-                    {project.description || "No project description provided."}
-                  </p>
-                </div>
+              const createdDateLabel = project.createdAt
+                ? new Date(project.createdAt).toLocaleDateString()
+                : "Active";
 
-                {/* Progress & Team Details */}
-                <div className="mt-4 border-t border-border-subtle pt-3 space-y-3">
-                  {/* Progress Bar (Pine progress, Stone track) */}
-                  <div>
-                    <div className="flex items-center justify-between text-[12px] mb-1.5">
-                      <span className="text-text-secondary font-medium">
-                        {totalProjTasks > 0
-                          ? `${doneProjTasks} of ${totalProjTasks} tasks done`
-                          : "No tasks registered"}
-                      </span>
-                      <span className="font-mono text-xs font-semibold text-text-primary">{progress}%</span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-surface-subtle overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-brand transition-all duration-300"
-                        style={{ width: `${progress}%` }}
-                      />
-                    </div>
-                  </div>
+              const handleOpen = () => onSelectProject?.(project);
 
-                  {/* Team Roster & Lead */}
-                  <div className="flex items-center justify-between text-[12px]">
-                    <div className="flex items-center gap-1.5">
-                      <AvatarGroup users={members} max={3} size="xs" />
-                      <span className="text-text-secondary">
-                        {members.length} {members.length === 1 ? "member" : "members"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <span className="text-text-tertiary font-medium">Lead:</span>
-                      <span className="font-medium text-text-primary truncate max-w-[100px]">
-                        {owner?.name?.split(" ")[0] || owner?.email?.split("@")[0] || "User"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Actions Bar */}
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-subtle">
-                    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand group-hover:underline">
-                      <span>Open project</span>
-                      <ArrowRightIcon className="w-3.5 h-3.5" />
-                    </span>
-
-                    <div
-                      className="flex items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
+              const actionButtons = (
+                <div
+                  className="flex items-center justify-end gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleEditClick(e, project)}
+                      className="rounded-md p-1.5 text-text-tertiary hover:bg-surface-subtle hover:text-text-primary transition-colors cursor-pointer"
+                      title="Edit project"
+                      aria-label={`Edit ${project.name}`}
                     >
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleEditClick(e, project)}
-                          className="rounded-md p-1.5 text-text-tertiary hover:bg-surface-subtle hover:text-text-primary transition-colors cursor-pointer"
-                          title="Edit project"
-                        >
-                          <EditIcon className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <EditIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
 
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setManageMembersProject(project);
-                          }}
-                          className="rounded-md p-1.5 text-text-tertiary hover:bg-surface-subtle hover:text-text-primary transition-colors cursor-pointer"
-                          title="Manage members"
-                        >
-                          <UsersIcon className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setManageMembersProject(project);
+                      }}
+                      className="rounded-md p-1.5 text-text-tertiary hover:bg-surface-subtle hover:text-text-primary transition-colors cursor-pointer"
+                      title="Manage members"
+                      aria-label={`Manage members for ${project.name}`}
+                    >
+                      <UsersIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
 
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            const confirmed = window.confirm(
-                              `Delete project "${project.name}" and all associated tasks?`
-                            );
-                            if (confirmed) {
-                              await onDeleteProject?.(pId);
-                            }
-                          }}
-                          className="rounded-md p-1.5 text-text-tertiary hover:bg-[#FEF2F2] hover:text-[#991B1B] dark:hover:bg-[#3B0D0D] dark:hover:text-[#F87171] transition-colors cursor-pointer"
-                          title="Delete project"
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        const confirmed = window.confirm(
+                          `Delete project "${project.name}" and all associated tasks?`
+                        );
+                        if (confirmed) {
+                          await onDeleteProject?.(pId);
+                        }
+                      }}
+                      className="rounded-md p-1.5 text-text-tertiary hover:bg-[#FEF2F2] hover:text-[#991B1B] dark:hover:bg-[#3B0D0D] dark:hover:text-[#F87171] transition-colors cursor-pointer"
+                      title="Delete project"
+                      aria-label={`Delete ${project.name}`}
+                    >
+                      <TrashIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpen();
+                    }}
+                    className="rounded-md p-1 text-text-tertiary group-hover:text-brand group-hover:translate-x-0.5 transition-all cursor-pointer"
+                    title="Open project"
+                    aria-label={`Open ${project.name}`}
+                  >
+                    <ChevronRightIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+
+              return (
+                <li key={pId}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={handleOpen}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleOpen();
+                      }
+                    }}
+                    className="group flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:grid lg:grid-cols-[minmax(0,2.4fr)_110px_minmax(130px,1.15fr)_minmax(150px,1.3fr)_120px] lg:items-center lg:gap-4 hover:bg-surface-subtle/50 focus-visible:bg-surface-subtle/50 focus-visible:outline-none transition-colors cursor-pointer text-left"
+                  >
+                    {/* Project Name, Description & Date */}
+                    <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-2 lg:block">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`h-2 w-2 rounded-full shrink-0 ${
+                                overdueProjTasks > 0
+                                  ? "bg-accent"
+                                  : progress === 100 && totalProjTasks > 0
+                                    ? "bg-done"
+                                    : "bg-brand"
+                              }`}
+                            />
+                            <h3 className="text-sm font-semibold text-text-primary group-hover:text-brand transition-colors truncate font-heading">
+                              {project.name}
+                            </h3>
+                            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-text-tertiary shrink-0">
+                              <CalendarIcon className="w-3 h-3" />
+                              <span>{createdDateLabel}</span>
+                            </span>
+                          </div>
+                          <p className="mt-0.5 pl-4 text-[12px] text-text-secondary truncate">
+                            {project.description || "No project description provided."}
+                          </p>
+                        </div>
+
+                        {/* Mobile/Tablet Role Badge */}
+                        <span
+                          className={`lg:hidden shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${roleClass}`}
                         >
-                          <TrashIcon className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                          {roleLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Desktop Role */}
+                    <div className="hidden lg:flex items-center">
+                      <span
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${roleClass}`}
+                      >
+                        {roleLabel}
+                      </span>
+                    </div>
+
+                    {/* Desktop Team & Lead */}
+                    <div className="hidden lg:flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <AvatarGroup users={members} max={3} size="xs" />
+                        <span className="text-[12px] text-text-secondary whitespace-nowrap">
+                          {members.length} {members.length === 1 ? "member" : "members"}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-text-tertiary truncate">
+                        Lead: <span className="font-medium text-text-secondary">{ownerName}</span>
+                      </span>
+                    </div>
+
+                    {/* Progress Bar & Task Ratio */}
+                    <div className="pl-4 lg:pl-0 min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
+                        <span className="text-text-secondary truncate">
+                          {totalProjTasks > 0
+                            ? `${doneProjTasks}/${totalProjTasks} tasks`
+                            : "No tasks yet"}
+                          {overdueProjTasks > 0 && (
+                            <span className="ml-1.5 font-medium text-accent">
+                              • {overdueProjTasks} overdue
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-mono font-semibold text-text-primary shrink-0">
+                          {progress}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-surface-subtle overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            progress === 100 && totalProjTasks > 0 ? "bg-done" : "bg-brand"
+                          }`}
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Mobile/Tablet Meta + Actions Row */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pl-4 pt-1 border-t border-border-subtle/70 lg:hidden">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-text-secondary">
+                        <div className="flex items-center gap-1.5">
+                          <AvatarGroup users={members} max={3} size="xs" />
+                          <span>
+                            {members.length} {members.length === 1 ? "member" : "members"}
+                          </span>
+                        </div>
+                        <span className="text-text-tertiary">
+                          Lead: <span className="font-medium text-text-primary">{ownerName}</span>
+                        </span>
+                        <span className="sm:hidden inline-flex items-center gap-1 text-[11px] text-text-tertiary">
+                          <CalendarIcon className="w-3 h-3" />
+                          <span>{createdDateLabel}</span>
+                        </span>
+                      </div>
+
+                      {actionButtons}
+                    </div>
+
+                    {/* Desktop Actions */}
+                    <div className="hidden lg:flex items-center justify-end">
+                      {actionButtons}
                     </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
 

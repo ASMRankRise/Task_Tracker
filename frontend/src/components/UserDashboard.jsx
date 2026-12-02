@@ -4,15 +4,13 @@ import useProjects from "../hooks/useProjects";
 import useTasks from "../hooks/useTasks";
 import { TaskDistribution } from "./dashboard/TaskDistribution";
 import { UpcomingDeadlines } from "./dashboard/UpcomingDeadlines";
+import { DashboardProjectsList } from "./dashboard/DashboardProjectsList";
 import ProjectWorkspace from "./projects/ProjectWorkspace";
 import KanbanBoard from "./tasks/KanbanBoard";
 import TaskList from "./tasks/TaskList";
 import TaskDetailModal from "./tasks/TaskDetailModal";
 import Alert from "./common/Alert";
-import {
-  FolderIcon,
-  CheckSquareIcon,
-} from "./common/Icons";
+import { CheckSquareIcon } from "./common/Icons";
 import { useAuth } from "../context/AuthContext";
 
 export function UserDashboard({ user }) {
@@ -21,7 +19,7 @@ export function UserDashboard({ user }) {
   const [dashboardData, setDashboardData] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
-  const [viewMode, setViewMode] = useState("kanban");
+  const [viewMode, setViewMode] = useState("list");
   const [taskScope, setTaskScope] = useState("all"); // "all" | "mine"
   const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -298,84 +296,16 @@ export function UserDashboard({ user }) {
           </div>
 
           {/* Quick Workspaces Section */}
-          <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 sm:p-5">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-3">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <FolderIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>Assigned Project Workspaces</span>
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Select a workspace to open its dedicated Kanban pipeline, task table, and team roster
-                </p>
-              </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {projects.length} accessible
-              </span>
-            </div>
-
-            {projects.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                You are not currently enrolled in any project workspaces.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {projects.map((proj) => {
-                  const pId = getEntityId(proj);
-                  const isOwner = userId !== "" && getEntityId(proj.owner) === userId;
-                  const isHead = userId !== "" && getEntityId(proj.projectHead) === userId;
-                  const projTasks = taskState.allTasks.filter(
-                    (t) => getEntityId(t.project) === pId,
-                  );
-                  const completed = projTasks.filter(
-                    (t) => t.status === "completed" || t.status === "done",
-                  ).length;
-                  const pct =
-                    projTasks.length > 0
-                      ? Math.round((completed / projTasks.length) * 100)
-                      : 0;
-
-                  return (
-                    <div
-                      key={pId}
-                      onClick={() => setSelectedProjectId(pId)}
-                      className="group flex flex-col justify-between rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3 hover:border-slate-300 dark:hover:border-slate-700 transition cursor-pointer text-left"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-xs font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate">
-                            {proj.name}
-                          </h4>
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-medium border ${isOwner
-                              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800/50"
-                              : isHead
-                                ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-400 dark:border-indigo-800/50"
-                                : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
-                              }`}
-                          >
-                            {isOwner ? "Owner" : isHead ? "Project Head" : "Member"}
-                          </span>
-                        </div>
-                        <p className="mt-1 line-clamp-1 text-[11px] text-slate-500 dark:text-slate-400">
-                          {proj.description || "No description"}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex items-center justify-between text-[11px]">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {completed}/{projTasks.length} tasks
-                        </span>
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">
-                          {pct}%
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <DashboardProjectsList
+            projects={projects}
+            tasks={taskState.allTasks}
+            currentUser={effectiveUser}
+            onSelectProject={setSelectedProjectId}
+            title="Assigned Project Workspaces"
+            subtitle="Select a workspace to open its dedicated Kanban pipeline, task table, and team roster"
+            countSuffix="accessible"
+            emptyMessage="You are not currently enrolled in any project workspaces."
+          />
 
           {/* Task Pipeline Section */}
           <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161B22] p-4 sm:p-5">
@@ -407,6 +337,16 @@ export function UserDashboard({ user }) {
                 <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
                   <button
                     type="button"
+                    onClick={() => setViewMode("list")}
+                    className={`rounded px-3 py-1 font-medium transition ${viewMode === "list"
+                      ? "bg-white text-slate-900 shadow-xs dark:bg-[#161B22] dark:text-white"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                      }`}
+                  >
+                    List View
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setViewMode("kanban")}
                     className={`rounded px-3 py-1 font-medium transition ${viewMode === "kanban"
                       ? "bg-white text-slate-900 shadow-xs dark:bg-[#161B22] dark:text-white"
@@ -414,16 +354,6 @@ export function UserDashboard({ user }) {
                       }`}
                   >
                     Kanban Board
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("table")}
-                    className={`rounded px-3 py-1 font-medium transition ${viewMode === "table"
-                      ? "bg-white text-slate-900 shadow-xs dark:bg-[#161B22] dark:text-white"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                      }`}
-                  >
-                    Table View
                   </button>
                 </div>
               </div>
@@ -447,6 +377,7 @@ export function UserDashboard({ user }) {
                 onUpdate={handleUpdateTask}
                 onDelete={handleDeleteTask}
                 onTaskClick={(t) => setSelectedTask(t)}
+                viewMode="list"
               />
             )}
           </section>

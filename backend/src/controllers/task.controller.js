@@ -15,7 +15,63 @@ const {
   getTaskHistoryCacheKey,
   invalidateTaskRelatedCaches,
   invalidateTaskHistoryCache,
+  invalidateProjectRelatedCaches,
 } = require("../utils/cache");
+
+const EXTRA_TASKS_PROJECT_NAME = "Extra / General Tasks";
+const EXTRA_TASKS_PROJECT_DESCRIPTION =
+  "Standalone operational and extra tasks not tied to a specific project.";
+
+const isExtraTasksProject = (project) =>
+  Boolean(project && project.name === EXTRA_TASKS_PROJECT_NAME);
+
+const isExtraTaskRequest = (body = {}) => {
+  if (body.isExtraTask === true) return true;
+  const rawProject = String(body.project || "").trim().toLowerCase();
+  return (
+    rawProject === "__extra__" ||
+    rawProject === "extra" ||
+    rawProject === "general"
+  );
+};
+
+const findOrCreateExtraTasksProject = async (creatorUserId) => {
+  let extraProject = await Project.findOne({ name: EXTRA_TASKS_PROJECT_NAME });
+  if (!extraProject) {
+    extraProject = await Project.create({
+      name: EXTRA_TASKS_PROJECT_NAME,
+      description: EXTRA_TASKS_PROJECT_DESCRIPTION,
+      owner: creatorUserId,
+      projectHead: null,
+      members: [creatorUserId],
+    });
+    await invalidateProjectRelatedCaches();
+  }
+  return extraProject;
+};
+
+const ensureProjectMembers = async (project, userIds = []) => {
+  if (!project) return false;
+  const existing = new Set(
+    (Array.isArray(project.members) ? project.members : []).map((id) =>
+      (id._id || id).toString(),
+    ),
+  );
+  let changed = false;
+  for (const rawId of userIds) {
+    const id = (rawId?._id || rawId || "").toString().trim();
+    if (id && !existing.has(id)) {
+      existing.add(id);
+      changed = true;
+    }
+  }
+  if (changed) {
+    project.members = [...existing];
+    await project.save();
+    await invalidateProjectRelatedCaches();
+  }
+  return changed;
+};
 
 const formatValue = (val) => {
   if (typeof val === "string" && val.length > 0) {
@@ -85,32 +141,49 @@ const createTask = async (req, res) => {
       });
     }
 
-    if (!isValidId(projectId)) {
-      return res.status(400).json({
-        message: "Valid project ID is required",
-      });
-    }
-
-    const foundProject = await Project.findById(projectId);
-
-    if (!foundProject) {
-      return res.status(404).json({
-        message: "Project not found",
-      });
-    }
-
+    const extraTaskRequested = isExtraTaskRequest(body);
     const isSuperAdmin = role === "superadmin";
-    const isOwner = foundProject.owner.toString() === userId.toString();
-    const isProjectHead = Boolean(
-      foundProject.projectHead &&
-      foundProject.projectHead.toString() === userId.toString(),
-    );
+    const isAdmin = role === "admin" || isSuperAdmin;
 
-    if (!isSuperAdmin && !isOwner && !isProjectHead) {
-      return res.status(403).json({
-        message: "Only Super Admin, Project Owner, or Project Head can create tasks",
-      });
+    let foundProject = null;
+
+    if (extraTaskRequested) {
+      if (!isAdmin) {
+        return res.status(403).json({
+          message: "Only Admins or Super Admins can assign extra non-project tasks",
+        });
+      }
+      foundProject = await findOrCreateExtraTasksProject(userId);
+    } else {
+      if (!isValidId(projectId)) {
+        return res.status(400).json({
+          message: "Valid project ID is required",
+        });
+      }
+
+      foundProject = await Project.findById(projectId);
+
+      if (!foundProject) {
+        return res.status(404).json({
+          message: "Project not found",
+        });
+      }
+
+      const isOwner = foundProject.owner.toString() === userId.toString();
+      const isProjectHead = Boolean(
+        foundProject.projectHead &&
+        foundProject.projectHead.toString() === userId.toString(),
+      );
+      const isExtraAdmin = isAdmin && isExtraTasksProject(foundProject);
+
+      if (!isSuperAdmin && !isOwner && !isProjectHead && !isExtraAdmin) {
+        return res.status(403).json({
+          message: "Only Super Admin, Project Owner, or Project Head can create tasks",
+        });
+      }
     }
+
+    const isExtraBucket = extraTaskRequested || isExtraTasksProject(foundProject);
 
     const taskStatus = status ?? "todo";
     const taskPriority = priority ?? "low";
@@ -158,57 +231,121 @@ const createTask = async (req, res) => {
 
     let assignedUserIds = [];
 
-    const eligibleIds = [
-      foundProject.owner.toString(),
-      ...(foundProject.projectHead
-        ? [foundProject.projectHead.toString()]
-        : []),
-      ...foundProject.members.map((id) => id.toString()),
-    ];
+    if (isExtraBucket) {
+      if (assignToAll === true) {
+        const allUsers = await User.find({}).select("_id");
+        assignedUserIds = allUsers.map((u) => u._id);
+      } else if (Array.isArray(assignedTo) && assignedTo.length > 0) {
+        const rawEntries = assignedTo
+          .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+          .filter(Boolean);
 
-    const uniqueEligibleIds = [...new Set(eligibleIds)];
+        if (rawEntries.length !== assignedTo.length) {
+          return res.status(400).json({
+            message: "Assigned user identifier is invalid",
+          });
+        }
 
-    if (assignToAll === true) {
-      assignedUserIds = uniqueEligibleIds;
-    } else if (Array.isArray(assignedTo) && assignedTo.length > 0) {
-      const emails = assignedTo.map((email) => {
-        if (typeof email !== "string" || !email.trim()) return null;
-        return email.trim().toLowerCase();
-      });
+        const emailEntries = [];
+        const idEntries = [];
+        for (const entry of rawEntries) {
+          if (isValidId(entry)) {
+            idEntries.push(entry);
+          } else {
+            emailEntries.push(entry.toLowerCase());
+          }
+        }
 
-      if (emails.some((email) => !email)) {
+        const matchedUsers = [];
+        if (emailEntries.length > 0) {
+          const uniqueEmails = [...new Set(emailEntries)];
+          const byEmail = await User.find({
+            email: { $in: uniqueEmails },
+          }).select("_id email");
+          if (byEmail.length !== uniqueEmails.length) {
+            return res.status(404).json({
+              message: "One or more assigned users were not found",
+            });
+          }
+          matchedUsers.push(...byEmail);
+        }
+
+        if (idEntries.length > 0) {
+          const uniqueIds = [...new Set(idEntries)];
+          const byId = await User.find({
+            _id: { $in: uniqueIds },
+          }).select("_id email");
+          if (byId.length !== uniqueIds.length) {
+            return res.status(404).json({
+              message: "One or more assigned users were not found",
+            });
+          }
+          matchedUsers.push(...byId);
+        }
+
+        assignedUserIds = [
+          ...new Set(matchedUsers.map((u) => u._id.toString())),
+        ];
+      } else {
         return res.status(400).json({
-          message: "Assigned user email is invalid",
+          message: "Please assign this task to at least one member",
         });
       }
 
-      const uniqueEmails = [...new Set(emails)];
-
-      const users = await User.find({
-        email: { $in: uniqueEmails },
-      }).select("_id email");
-
-      if (users.length !== uniqueEmails.length) {
-        return res.status(404).json({
-          message: "One or more assigned users were not found",
-        });
-      }
-
-      const invalidUser = users.find(
-        (user) => !uniqueEligibleIds.includes(user._id.toString()),
-      );
-
-      if (invalidUser) {
-        return res.status(400).json({
-          message: "All assignees must belong to this project",
-        });
-      }
-
-      assignedUserIds = users.map((user) => user._id);
+      await ensureProjectMembers(foundProject, [userId, ...assignedUserIds]);
     } else {
-      return res.status(400).json({
-        message: "Please assign this task to at least one member",
-      });
+      const eligibleIds = [
+        foundProject.owner.toString(),
+        ...(foundProject.projectHead
+          ? [foundProject.projectHead.toString()]
+          : []),
+        ...foundProject.members.map((id) => id.toString()),
+      ];
+
+      const uniqueEligibleIds = [...new Set(eligibleIds)];
+
+      if (assignToAll === true) {
+        assignedUserIds = uniqueEligibleIds;
+      } else if (Array.isArray(assignedTo) && assignedTo.length > 0) {
+        const emails = assignedTo.map((email) => {
+          if (typeof email !== "string" || !email.trim()) return null;
+          return email.trim().toLowerCase();
+        });
+
+        if (emails.some((email) => !email)) {
+          return res.status(400).json({
+            message: "Assigned user email is invalid",
+          });
+        }
+
+        const uniqueEmails = [...new Set(emails)];
+
+        const users = await User.find({
+          email: { $in: uniqueEmails },
+        }).select("_id email");
+
+        if (users.length !== uniqueEmails.length) {
+          return res.status(404).json({
+            message: "One or more assigned users were not found",
+          });
+        }
+
+        const invalidUser = users.find(
+          (user) => !uniqueEligibleIds.includes(user._id.toString()),
+        );
+
+        if (invalidUser) {
+          return res.status(400).json({
+            message: "All assignees must belong to this project",
+          });
+        }
+
+        assignedUserIds = users.map((user) => user._id);
+      } else {
+        return res.status(400).json({
+          message: "Please assign this task to at least one member",
+        });
+      }
     }
 
     const now = new Date();
@@ -317,6 +454,7 @@ const getTasks = async (req, res) => {
 
     const filter = {};
     const isSuperAdmin = role === "superadmin";
+    const isAdmin = role === "admin" || isSuperAdmin;
 
     if (!isSuperAdmin) {
       const projects = await Project.find({
@@ -329,6 +467,18 @@ const getTasks = async (req, res) => {
 
       const userProjectIds = projects.map((item) => item._id.toString());
 
+      if (role === "admin") {
+        const extraProject = await Project.findOne({
+          name: EXTRA_TASKS_PROJECT_NAME,
+        }).select("_id");
+        if (
+          extraProject &&
+          !userProjectIds.includes(extraProject._id.toString())
+        ) {
+          userProjectIds.push(extraProject._id.toString());
+        }
+      }
+
       if (project) {
         if (!userProjectIds.includes(project.toString())) {
           return res.status(403).json({
@@ -339,7 +489,7 @@ const getTasks = async (req, res) => {
         filter.project = project;
       } else {
         filter.project = {
-          $in: projects.map((item) => item._id),
+          $in: userProjectIds,
         };
       }
 
@@ -458,8 +608,9 @@ const getTasks = async (req, res) => {
 
       const isOwner = pOwner === userId.toString();
       const isHead = pHead === userId.toString();
+      const isExtraAdmin = isAdmin && isExtraTasksProject(taskObj.project);
 
-      if (isOwner || isHead) {
+      if (isOwner || isHead || isExtraAdmin) {
         return taskObj;
       }
 
@@ -597,6 +748,7 @@ const getTaskById = async (req, res) => {
 
     const isOwner = pOwner === userId.toString();
     const isHead = pHead === userId.toString();
+    const isExtraAdmin = role === "admin" && isExtraTasksProject(project);
 
     const isAssigned =
       Array.isArray(task.assignedTo) &&
@@ -610,7 +762,7 @@ const getTaskById = async (req, res) => {
         (m) => (m._id || m.id || m).toString() === userId.toString(),
       );
 
-    if (!isOwner && !isHead && !isAssigned) {
+    if (!isOwner && !isHead && !isExtraAdmin && !isAssigned) {
       if (isMember) {
         return res.status(403).json({
           message:
@@ -623,7 +775,7 @@ const getTaskById = async (req, res) => {
       });
     }
 
-    if (isOwner || isHead) {
+    if (isOwner || isHead || isExtraAdmin) {
       return res.status(200).json({ task });
     }
 
@@ -698,13 +850,14 @@ const getTaskHistory = async (req, res) => {
 
       const isOwner = project.owner?.toString() === userId.toString();
       const isHead = project.projectHead?.toString() === userId.toString();
+      const isExtraAdmin = role === "admin" && isExtraTasksProject(project);
       const isAssigned =
         Array.isArray(task.assignedTo) &&
         task.assignedTo.some(
           (user) => (user._id || user).toString() === userId.toString()
         );
 
-      if (!isOwner && !isHead && !isAssigned) {
+      if (!isOwner && !isHead && !isExtraAdmin && !isAssigned) {
         return res.status(403).json({
           message: "You do not have permission to view this task history",
         });
@@ -843,6 +996,7 @@ const updateTask = async (req, res) => {
       project.owner?.toString() === userId.toString();
     const isProjectHead =
       project.projectHead?.toString() === userId.toString();
+    const isExtraAdmin = role === "admin" && isExtraTasksProject(project);
 
     const isAssignedUser =
       Array.isArray(task.assignedTo) &&
@@ -851,7 +1005,7 @@ const updateTask = async (req, res) => {
       );
 
     const canManage =
-      isSuperAdmin || isProjectOwner || isProjectHead;
+      isSuperAdmin || isProjectOwner || isProjectHead || isExtraAdmin;
 
     const {
       title,
@@ -1060,7 +1214,12 @@ const updateTask = async (req, res) => {
           });
         }
 
-        if (
+        if (isExtraTasksProject(project)) {
+          await ensureProjectMembers(
+            project,
+            users.map((user) => user._id),
+          );
+        } else if (
           users.some(
             (user) => !uniqueEligibleIds.includes(user._id.toString()),
           )
@@ -1239,6 +1398,8 @@ const deleteTask = async (req, res) => {
     const project = await Project.findById(task.project);
 
     const isSuperAdmin = req.user.role === "superadmin";
+    const isExtraAdmin =
+      req.user.role === "admin" && isExtraTasksProject(project);
 
     const isProjectOwner = Boolean(
       project &&
@@ -1252,7 +1413,7 @@ const deleteTask = async (req, res) => {
       project.projectHead.toString() === req.user.userId,
     );
 
-    if (!isSuperAdmin && !isProjectOwner && !isProjectHead) {
+    if (!isSuperAdmin && !isProjectOwner && !isProjectHead && !isExtraAdmin) {
       return res.status(403).json({
         message:
           "Only Super Admin, Project Owner, or Project Head can delete tasks",
@@ -1326,6 +1487,7 @@ const createComment = async (req, res) => {
     }
 
     const isSuperAdmin = role === "superadmin";
+    const isExtraAdmin = role === "admin" && isExtraTasksProject(project);
     const isOwner = Boolean(
       project.owner && project.owner.toString() === userId.toString(),
     );
@@ -1340,7 +1502,7 @@ const createComment = async (req, res) => {
         (id) => (id._id || id).toString() === userId.toString(),
       );
 
-    if (!isSuperAdmin && !isOwner && !isProjectHead && !isAssigned) {
+    if (!isSuperAdmin && !isOwner && !isProjectHead && !isExtraAdmin && !isAssigned) {
       return res.status(403).json({
         message:
           "Only Super Admin, Project Owner, Project Head, or assigned members can add comments",
@@ -1399,6 +1561,7 @@ const getComments = async (req, res) => {
     }
 
     const isSuperAdmin = role === "superadmin";
+    const isExtraAdmin = role === "admin" && isExtraTasksProject(project);
     const isOwner = Boolean(
       project.owner && project.owner.toString() === userId.toString(),
     );
@@ -1413,7 +1576,7 @@ const getComments = async (req, res) => {
         (u) => (u._id || u).toString() === userId.toString(),
       );
 
-    if (!isSuperAdmin && !isOwner && !isProjectHead && !isAssigned) {
+    if (!isSuperAdmin && !isOwner && !isProjectHead && !isExtraAdmin && !isAssigned) {
       return res.status(403).json({
         message:
           "Members can only view comments for tasks assigned to them",
