@@ -12,9 +12,13 @@ import {
   FileTextIcon,
   FolderIcon,
   CheckSquareIcon,
+  PlusIcon,
+  XIcon,
 } from "../common/Icons";
 import Button from "../common/Button";
 import { StatusBadge } from "../common/Badge";
+
+const EXTRA_TASKS_PROJECT_NAME = "Extra / General Tasks";
 
 function getLocalDateString(dateInput = new Date()) {
   if (!dateInput) return "";
@@ -87,6 +91,15 @@ export function ReportsPage() {
   const [reportFormat, setReportFormat] = useState("numbered"); // "numbered" | "grouped" | "markdown"
   const [scopeFilter, setScopeFilter] = useState("all-active"); // "all-active" | "today-only" | "completed-only"
   const [customNotes, setCustomNotes] = useState("");
+
+  // Extra (Non-Project) Task quick assignment panel state (Admin / Super Admin)
+  const [extraPanelOpen, setExtraPanelOpen] = useState(false);
+  const [extraTitle, setExtraTitle] = useState("");
+  const [extraDescription, setExtraDescription] = useState("");
+  const [extraAssignee, setExtraAssignee] = useState("");
+  const [extraPriority, setExtraPriority] = useState("medium");
+  const [extraDueDate, setExtraDueDate] = useState(() => `${getLocalDateString()}T18:00`);
+  const [assigningExtra, setAssigningExtra] = useState(false);
 
   // Sync selectedMemberId once currentUser is loaded
   useEffect(() => {
@@ -268,6 +281,9 @@ export function ReportsPage() {
 
     // Helper for task title + project name
     const getTaskLabel = (t) => {
+      if (t.project?.name === EXTRA_TASKS_PROJECT_NAME) {
+        return `${t.title} [Extra Task]`;
+      }
       const projName = t.project?.name ? ` [${t.project.name}]` : "";
       return `${t.title}${projName}`;
     };
@@ -447,6 +463,72 @@ export function ReportsPage() {
     }
   };
 
+  const handleOpenExtraPanel = () => {
+    setExtraPanelOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        if (selectedMemberId && selectedMemberId !== "all") {
+          const member = teamMembers.find((m) => getEntityId(m) === selectedMemberId);
+          if (member?.email) {
+            setExtraAssignee(member.email);
+          }
+        }
+        if (selectedDate) {
+          setExtraDueDate(`${selectedDate}T18:00`);
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleAssignExtraTask = async (e) => {
+    e.preventDefault();
+    if (!isElevated || assigningExtra) return;
+
+    if (!extraTitle.trim()) {
+      toastError("Please enter a task title.");
+      return;
+    }
+
+    if (!extraAssignee) {
+      toastError("Please select a team member to assign.");
+      return;
+    }
+
+    let dueIso = null;
+    if (extraDueDate) {
+      const parsed = new Date(extraDueDate);
+      if (!isNaN(parsed.getTime())) {
+        dueIso = parsed.toISOString();
+      }
+    }
+
+    setAssigningExtra(true);
+    try {
+      await api.post("/tasks", {
+        isExtraTask: true,
+        title: extraTitle.trim(),
+        description: extraDescription.trim(),
+        priority: extraPriority,
+        status: "todo",
+        ...(extraAssignee === "ALL"
+          ? { assignToAll: true }
+          : { assignedTo: [extraAssignee] }),
+        ...(dueIso ? { dueDate: dueIso } : {}),
+      });
+
+      toastSuccess("Extra task assigned successfully!");
+      setExtraTitle("");
+      setExtraDescription("");
+      setExtraPriority("medium");
+      await loadTasks();
+    } catch (err) {
+      toastError(err.response?.data?.message || "Failed to assign extra task.");
+    } finally {
+      setAssigningExtra(false);
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       {/* Top Header */}
@@ -465,18 +547,155 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <Button
-          onClick={handleCopy}
-          className="flex items-center justify-center gap-2 bg-brand text-brand-text hover:bg-brand/90 px-4 py-2 text-sm font-medium shadow-subtle transition-all cursor-pointer"
-        >
-          {copied ? (
-            <CheckCircleIcon className="w-4 h-4 text-emerald-300 animate-pulse" />
-          ) : (
-            <CopyIcon className="w-4 h-4" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isElevated && (
+            <Button
+              variant="secondary"
+              size="md"
+              icon={extraPanelOpen ? XIcon : PlusIcon}
+              onClick={handleOpenExtraPanel}
+            >
+              {extraPanelOpen ? "Close Extra Task" : "Assign Extra Task"}
+            </Button>
           )}
-          <span>{copied ? "Copied to Clipboard!" : "Copy Report"}</span>
-        </Button>
+
+          <Button
+            onClick={handleCopy}
+            className="flex items-center justify-center gap-2 bg-brand text-brand-text hover:bg-brand/90 px-4 py-2 text-sm font-medium shadow-subtle transition-all cursor-pointer"
+          >
+            {copied ? (
+              <CheckCircleIcon className="w-4 h-4 text-emerald-300 animate-pulse" />
+            ) : (
+              <CopyIcon className="w-4 h-4" />
+            )}
+            <span>{copied ? "Copied to Clipboard!" : "Copy Report"}</span>
+          </Button>
+        </div>
       </div>
+
+      {/* Inline Assign Extra (Non-Project) Task Panel */}
+      {isElevated && extraPanelOpen && (
+        <section className="rounded-xl border border-brand/30 bg-surface p-4 sm:p-5 shadow-subtle text-left">
+          <div className="flex items-start justify-between gap-3 border-b border-border pb-3 mb-4">
+            <div>
+              <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+                <span>Assign Extra / General Task</span>
+                <span className="rounded-md border border-brand/25 bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand">
+                  No project required
+                </span>
+              </h2>
+              <p className="mt-0.5 text-xs text-text-secondary">
+                Assign operational or ad-hoc tasks (e.g. system health check, server audit) to any team member.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExtraPanelOpen(false)}
+              className="rounded-md p-1 text-text-tertiary hover:bg-surface-subtle hover:text-text-primary transition-colors cursor-pointer"
+              aria-label="Close extra task form"
+            >
+              <XIcon className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleAssignExtraTask} className="space-y-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-5">
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Task title <span className="text-accent">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={150}
+                  value={extraTitle}
+                  onChange={(e) => setExtraTitle(e.target.value)}
+                  placeholder="e.g. Check system health and server logs"
+                  disabled={assigningExtra}
+                  className="h-9 w-full rounded-md border border-border bg-surface-subtle/50 px-3 text-sm text-text-primary placeholder:text-text-tertiary outline-none focus:border-brand focus:bg-surface transition-colors"
+                />
+              </div>
+
+              <div className="md:col-span-3">
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Assign to member <span className="text-accent">*</span>
+                </label>
+                <select
+                  required
+                  value={extraAssignee}
+                  onChange={(e) => setExtraAssignee(e.target.value)}
+                  disabled={assigningExtra}
+                  className="h-9 w-full rounded-md border border-border bg-surface-subtle/50 px-2.5 text-sm text-text-primary outline-none focus:border-brand focus:bg-surface cursor-pointer"
+                >
+                  <option value="">Select team member...</option>
+                  {teamMembers.length > 1 && (
+                    <option value="ALL">All Team Members ({teamMembers.length})</option>
+                  )}
+                  {teamMembers.map((member) => {
+                    const id = getEntityId(member);
+                    return (
+                      <option key={id} value={member.email}>
+                        {member.name || member.email}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Priority
+                </label>
+                <select
+                  value={extraPriority}
+                  onChange={(e) => setExtraPriority(e.target.value)}
+                  disabled={assigningExtra}
+                  className="h-9 w-full rounded-md border border-border bg-surface-subtle/50 px-2.5 text-sm text-text-primary outline-none focus:border-brand focus:bg-surface cursor-pointer"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  Due date
+                </label>
+                <input
+                  type="datetime-local"
+                  value={extraDueDate}
+                  onChange={(e) => setExtraDueDate(e.target.value)}
+                  disabled={assigningExtra}
+                  className="h-9 w-full rounded-md border border-border bg-surface-subtle/50 px-2 text-xs text-text-primary outline-none focus:border-brand focus:bg-surface"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <input
+                type="text"
+                maxLength={1000}
+                value={extraDescription}
+                onChange={(e) => setExtraDescription(e.target.value)}
+                placeholder="Optional details or instructions (e.g. Verify CPU, RAM, API uptime, error logs)"
+                disabled={assigningExtra}
+                className="h-9 flex-1 rounded-md border border-border bg-surface-subtle/50 px-3 text-xs text-text-primary placeholder:text-text-tertiary outline-none focus:border-brand focus:bg-surface transition-colors"
+              />
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                icon={PlusIcon}
+                disabled={assigningExtra}
+              >
+                {assigningExtra ? "Assigning..." : "Assign Extra Task"}
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Control Panel: Member Selection, Date, and Format */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-surface border border-border rounded-xl p-4 shadow-subtle">
@@ -718,7 +937,11 @@ export function ReportsPage() {
                       </div>
 
                       <div className="flex items-center justify-between text-[11px] text-text-tertiary">
-                        {task.project?.name ? (
+                        {task.project?.name === EXTRA_TASKS_PROJECT_NAME ? (
+                          <span className="inline-flex items-center rounded border border-brand/25 bg-brand/10 px-1.5 py-0.5 text-[10px] font-medium text-brand">
+                            Extra Task
+                          </span>
+                        ) : task.project?.name ? (
                           <span className="flex items-center gap-1 truncate max-w-[150px]">
                             <FolderIcon className="w-3 h-3 shrink-0" />
                             {task.project.name}

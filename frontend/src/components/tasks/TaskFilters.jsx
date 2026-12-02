@@ -2,7 +2,6 @@ import {
   SearchIcon,
   KanbanIcon,
   ListIcon,
-  TableIcon,
 } from "../common/Icons";
 
 export function TaskFilters({
@@ -14,7 +13,7 @@ export function TaskFilters({
   setPriorityFilter,
   assigneeFilter = "",
   setAssigneeFilter,
-  viewMode = "kanban",
+  viewMode = "list",
   setViewMode,
 }) {
   return (
@@ -81,9 +80,22 @@ export function TaskFilters({
           </div>
         )}
 
-        {/* View Mode Toggle: Board vs Table vs Grid */}
+        {/* View Mode Toggle: List vs Board */}
         {setViewMode && (
           <div className="flex items-center rounded-md border border-border bg-surface-subtle p-0.5 text-[13px]">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                viewMode !== "kanban"
+                  ? "bg-surface text-text-primary shadow-subtle"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+              title="List View"
+            >
+              <ListIcon className="h-3.5 w-3.5" />
+              <span>List</span>
+            </button>
             <button
               type="button"
               onClick={() => setViewMode("kanban")}
@@ -96,32 +108,6 @@ export function TaskFilters({
             >
               <KanbanIcon className="h-3.5 w-3.5" />
               <span>Board</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("table")}
-              className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
-                viewMode === "table"
-                  ? "bg-surface text-text-primary shadow-subtle"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-              title="Table View"
-            >
-              <TableIcon className="h-3.5 w-3.5" />
-              <span>Table</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className={`flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors cursor-pointer ${
-                viewMode === "list"
-                  ? "bg-surface text-text-primary shadow-subtle"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-              title="Grid View"
-            >
-              <ListIcon className="h-3.5 w-3.5" />
-              <span>Grid</span>
             </button>
           </div>
         )}

@@ -144,13 +144,13 @@ export function MessageThread({
   return (
     <div className="flex h-full flex-col bg-canvas/30 min-w-0">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 text-left">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2 sm:gap-3 border-b border-border bg-surface px-3 py-2.5 sm:px-4 sm:py-3 text-left">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {onBackMobile && (
             <button
               type="button"
               onClick={onBackMobile}
-              className="rounded-md p-1.5 text-text-secondary hover:bg-surface-subtle hover:text-text-primary lg:hidden cursor-pointer"
+              className="rounded-md p-1.5 text-text-secondary hover:bg-surface-subtle hover:text-text-primary md:hidden cursor-pointer shrink-0"
               aria-label="Back to conversations"
             >
               <ArrowLeftIcon className="h-4 w-4" />
@@ -186,14 +186,14 @@ export function MessageThread({
         </div>
 
         {/* Participant pill + Call / Huddle buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {conversation.type === "direct" && onStartCall && (
             <>
               <button
                 type="button"
                 onClick={onStartCall}
                 disabled={callBusy}
-                className="flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1.5 text-[12px] font-medium text-text-secondary hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle p-1.5 sm:px-2.5 sm:py-1.5 text-[12px] font-medium text-text-secondary hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 title={callBusy ? "Call in progress" : "Voice call"}
               >
                 <PhoneIcon className="h-3.5 w-3.5" />
@@ -205,7 +205,7 @@ export function MessageThread({
                   type="button"
                   onClick={onStartVideoCall}
                   disabled={callBusy}
-                  className="flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1.5 text-[12px] font-medium text-text-secondary hover:bg-brand/10 hover:text-brand hover:border-brand/40 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle p-1.5 sm:px-2.5 sm:py-1.5 text-[12px] font-medium text-text-secondary hover:bg-brand/10 hover:text-brand hover:border-brand/40 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   title={callBusy ? "Call in progress" : "Video call"}
                 >
                   <VideoIcon className="h-3.5 w-3.5" />
@@ -222,7 +222,7 @@ export function MessageThread({
                   type="button"
                   onClick={onJoinHuddle}
                   disabled={callBusy || inThisHuddle}
-                  className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`flex items-center gap-1.5 rounded-md border p-1.5 sm:px-2.5 sm:py-1.5 text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                     activeHuddleParticipants.length > 0
                       ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400"
                       : "border-border bg-surface-subtle text-text-secondary hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400"
@@ -250,7 +250,7 @@ export function MessageThread({
                     type="button"
                     onClick={onJoinVideoHuddle}
                     disabled={callBusy}
-                    className="flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1.5 text-[12px] font-medium text-text-secondary hover:bg-brand/10 hover:text-brand hover:border-brand/40 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle p-1.5 sm:px-2.5 sm:py-1.5 text-[12px] font-medium text-text-secondary hover:bg-brand/10 hover:text-brand hover:border-brand/40 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     title={
                       activeHuddleParticipants.length > 0
                         ? "Join huddle with video"
@@ -267,7 +267,7 @@ export function MessageThread({
           {Array.isArray(conversation.participants) &&
             conversation.participants.length > 0 && (
             <div
-              className="hidden sm:flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-[12px] text-text-secondary max-w-[240px]"
+              className="hidden xl:flex items-center gap-1.5 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-[12px] text-text-secondary max-w-[220px]"
               title={conversation.participants.map((p) => p.name).join(", ")}
             >
               <UsersIcon className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />
@@ -286,8 +286,8 @@ export function MessageThread({
         activeHuddleParticipants.length > 0 &&
         !inThisHuddle &&
         onJoinHuddle && (
-          <div className="flex items-center justify-between gap-3 border-b border-emerald-200 bg-emerald-50/90 px-4 py-2 text-left dark:border-emerald-900/50 dark:bg-emerald-950/40">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50/90 px-3 sm:px-4 py-2 text-left dark:border-emerald-900/50 dark:bg-emerald-950/40">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               <p className="truncate text-[12px] font-medium text-emerald-800 dark:text-emerald-300">
                 Huddle active ({activeHuddleParticipants.length}/5):{" "}
@@ -320,7 +320,7 @@ export function MessageThread({
       {/* Scrollable Messages */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto px-4 py-4 space-y-2"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 sm:px-4 sm:py-4 space-y-2"
       >
         {hasMore && (
           <div className="flex justify-center pb-2">
@@ -391,33 +391,35 @@ export function MessageThread({
                 )}
 
                 <div
-                  className={`group flex gap-2.5 ${
+                  className={`group flex gap-2 sm:gap-2.5 ${
                     isMine ? "flex-row-reverse" : "flex-row"
                   } ${isGrouped ? "mt-0.5" : "mt-3"}`}
                 >
-                  {/* Avatar column */}
-                  <div className="w-7 shrink-0 flex justify-center">
-                    {!isGrouped && !isMine && (
-                      <Avatar user={msg.sender} size="xs" showTooltip={false} />
-                    )}
-                  </div>
+                  {/* Avatar column (only for received messages) */}
+                  {!isMine && (
+                    <div className="w-6 sm:w-7 shrink-0 flex justify-center">
+                      {!isGrouped && (
+                        <Avatar user={msg.sender} size="xs" showTooltip={false} />
+                      )}
+                    </div>
+                  )}
 
                   {/* Message bubble */}
                   <div
-                    className={`flex max-w-[78%] sm:max-w-[70%] flex-col ${
+                    className={`flex max-w-[85%] sm:max-w-[76%] lg:max-w-[70%] min-w-0 flex-col ${
                       isMine ? "items-end" : "items-start"
                     }`}
                   >
                     {!isGrouped && !isMine && (
-                      <span className="mb-1 text-[11px] font-semibold text-text-secondary px-1">
+                      <span className="mb-1 text-[11px] font-semibold text-text-secondary px-1 truncate max-w-full">
                         {msg.sender?.name || "Team Member"}
                       </span>
                     )}
 
-                    <div className="flex items-end gap-1.5">
-                      {/* Hover Actions on left for own messages */}
+                    <div className="flex items-end gap-1 sm:gap-1.5 max-w-full min-w-0">
+                      {/* Actions on left for own messages */}
                       {isMine && !msg.deleted && !isEditing && (
-                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-0.5 shrink-0 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                           <button
                             type="button"
                             onClick={() => onReply(msg)}
@@ -459,7 +461,7 @@ export function MessageThread({
                         >
                           {msg.replyTo && (
                             <div
-                              className={`mb-1 max-w-[220px] rounded-md border border-border border-l-2 border-l-brand bg-surface px-2.5 py-1 text-left text-[12px] text-text-secondary shadow-subtle`}
+                              className={`mb-1 max-w-[200px] sm:max-w-[220px] rounded-md border border-border border-l-2 border-l-brand bg-surface px-2.5 py-1 text-left text-[12px] text-text-secondary shadow-subtle`}
                             >
                               <span className="font-semibold text-text-primary block truncate">
                                 {msg.replyTo.sender?.name || "Team Member"}
@@ -485,7 +487,7 @@ export function MessageThread({
                           <StickerImage
                             src={stickerUrl}
                             alt={stickerMeta?.label || "Sticker"}
-                            className="h-32 w-32 sm:h-36 sm:w-36 object-contain select-none transition-transform duration-150 hover:scale-105"
+                            className="h-28 w-28 sm:h-36 sm:w-36 object-contain select-none transition-transform duration-150 hover:scale-105"
                           />
 
                           <span className="mt-0.5 rounded-full border border-border/70 bg-surface/90 px-2 py-0.5 text-[10px] text-text-tertiary shadow-subtle">
@@ -494,7 +496,7 @@ export function MessageThread({
                         </div>
                       ) : (
                         <div
-                          className={`rounded-lg px-3 py-2 text-left text-sm shadow-subtle border ${
+                          className={`min-w-0 max-w-full rounded-lg px-3 py-2 text-left text-sm shadow-subtle border ${
                             msg.deleted
                               ? "bg-surface/60 border-border text-text-tertiary italic"
                               : isMine
@@ -511,7 +513,7 @@ export function MessageThread({
                                   : "border-brand bg-surface-subtle text-text-secondary"
                               }`}
                             >
-                              <span className="font-semibold block">
+                              <span className="font-semibold block truncate">
                                 {msg.replyTo.sender?.name || "Team Member"}
                               </span>
                               {replyStickerUrl ? (
@@ -533,7 +535,7 @@ export function MessageThread({
                           )}
 
                           {isEditing ? (
-                            <form onSubmit={handleSaveEdit} className="space-y-2 min-w-[220px]">
+                            <form onSubmit={handleSaveEdit} className="space-y-2 w-full sm:min-w-[240px]">
                               <textarea
                                 value={editText}
                                 onChange={(e) => setEditText(e.target.value)}
@@ -562,7 +564,7 @@ export function MessageThread({
                               </div>
                             </form>
                           ) : (
-                            <p className="whitespace-pre-wrap break-words leading-relaxed">
+                            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
                               {msg.deleted ? "This message was deleted" : msg.content}
                             </p>
                           )}
@@ -609,9 +611,9 @@ export function MessageThread({
                         </div>
                       )}
 
-                      {/* Hover Actions on right for received messages */}
+                      {/* Actions on right for received messages */}
                       {!isMine && !msg.deleted && (
-                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-0.5 shrink-0 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                           <button
                             type="button"
                             onClick={() => onReply(msg)}

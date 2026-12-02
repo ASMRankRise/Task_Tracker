@@ -32,16 +32,16 @@ export function ConversationList({
   }, [conversations, tab, search, currentUserId, onlineIds]);
 
   return (
-    <div className="flex h-full flex-col border-r border-border bg-surface text-left">
+    <div className="flex h-full flex-col border-r-0 md:border-r border-border bg-surface text-left">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-3 sm:px-4 sm:py-3.5">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-base font-bold tracking-tight text-text-primary font-heading">
+          <h2 className="text-base font-bold tracking-tight text-text-primary font-heading truncate">
             Messages
           </h2>
           <span
             title={wsConnected ? "Live WebSocket connected" : "Connecting live socket..."}
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium border ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium border shrink-0 ${
               wsConnected
                 ? "bg-done-bg text-done border-done-border"
                 : "bg-surface-subtle text-text-tertiary border-border"
@@ -62,7 +62,8 @@ export function ConversationList({
           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand hover:bg-brand-hover text-brand-text px-2.5 text-[12px] font-medium shadow-subtle transition-colors cursor-pointer shrink-0"
         >
           <PlusIcon className="h-3.5 w-3.5" />
-          <span>New chat</span>
+          <span className="hidden sm:inline">New chat</span>
+          <span className="sm:hidden">New</span>
         </button>
       </div>
 
@@ -82,7 +83,7 @@ export function ConversationList({
         <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-surface-subtle p-0.5 text-[12px]">
           {[
             { id: "all", label: "All" },
-            { id: "direct", label: "Direct / Group" },
+            { id: "direct", label: "Direct" },
             { id: "project", label: "Projects" },
           ].map((item) => (
             <button

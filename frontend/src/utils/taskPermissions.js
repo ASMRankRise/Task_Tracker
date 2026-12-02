@@ -71,7 +71,15 @@ export function getTaskPermissions(task, project, user) {
     currentUserId !== "" &&
     assignedUsers.some((u) => getEntityId(u) === currentUserId);
 
-  const canManageTask = isSuperAdmin || (isAdmin && isProjectOwner) || isProjectOwner || isProjectHead;
+  const isExtraTaskAdmin =
+    isAdmin && resolvedProject?.name === "Extra / General Tasks";
+
+  const canManageTask =
+    isSuperAdmin ||
+    isExtraTaskAdmin ||
+    (isAdmin && isProjectOwner) ||
+    isProjectOwner ||
+    isProjectHead;
 
   return {
     isSuperAdmin,

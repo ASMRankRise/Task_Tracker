@@ -239,7 +239,7 @@ export function StickerPicker({
       ref={containerRef}
       role="dialog"
       aria-label="Sticker picker"
-      className="absolute bottom-full left-3 right-3 sm:right-auto sm:w-[356px] mb-2 rounded-xl border border-border bg-surface shadow-xl z-30 overflow-hidden flex flex-col"
+      className="absolute bottom-full left-2 right-2 sm:left-3 sm:right-auto sm:w-[356px] max-h-[60dvh] mb-2 rounded-xl border border-border bg-surface shadow-xl z-30 overflow-hidden flex flex-col"
     >
       {/* Header */}
       <div className="flex items-center gap-1.5 border-b border-border bg-surface-subtle px-2.5 py-2">

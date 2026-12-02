@@ -5,6 +5,7 @@ import useProjects from "../hooks/useProjects";
 import useTasks from "../hooks/useTasks";
 import { TaskDistribution } from "./dashboard/TaskDistribution";
 import { UpcomingDeadlines } from "./dashboard/UpcomingDeadlines";
+import { DashboardProjectsList } from "./dashboard/DashboardProjectsList";
 import ProjectWorkspace from "./projects/ProjectWorkspace";
 import KanbanBoard from "./tasks/KanbanBoard";
 import TaskList from "./tasks/TaskList";
@@ -32,7 +33,7 @@ export function AdminDashboard({ user }) {
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [selectedProjectId, setSelectedProjectId] = useState(null);
-  const [viewMode, setViewMode] = useState("kanban"); // "kanban" | "table"
+  const [viewMode, setViewMode] = useState("list"); // "list" | "kanban"
 
   const {
     projects,
@@ -244,7 +245,9 @@ export function AdminDashboard({ user }) {
                 New project
               </Button>
 
-              {permittedProjectsForTaskCreation.length > 0 && (
+              {(effectiveUser?.role === "admin" ||
+                isSuperAdmin ||
+                permittedProjectsForTaskCreation.length > 0) && (
                 <Button
                   variant="primary"
                   size="md"
@@ -375,81 +378,15 @@ export function AdminDashboard({ user }) {
           </div>
 
           {/* Projects Directory Section */}
-          <section className="rounded-lg border border-border bg-surface p-4 sm:p-5 shadow-subtle">
-            <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
-              <div>
-                <h3 className="text-sm font-semibold text-text-primary">
-                  Projects
-                </h3>
-                <p className="mt-0.5 text-[12px] text-text-secondary">
-                  Select a project to view tasks, members, and details
-                </p>
-              </div>
-              <span className="text-[12px] text-text-secondary font-medium">
-                {projects.length} {projects.length === 1 ? "project" : "projects"}
-              </span>
-            </div>
-
-            {projects.length === 0 ? (
-              <div className="py-8 text-center text-sm text-text-secondary">
-                No projects created yet. Click &quot;New project&quot; above to create one.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                {projects.map((proj) => {
-                  const pId = getEntityId(proj);
-                  const projTasks = taskState.allTasks.filter(
-                    (t) => getEntityId(t.project) === pId,
-                  );
-                  const completed = projTasks.filter(
-                    (t) => t.status === "completed" || t.status === "done",
-                  ).length;
-                  const pct =
-                    projTasks.length > 0
-                      ? Math.round((completed / projTasks.length) * 100)
-                      : 0;
-
-                  return (
-                    <div
-                      key={pId}
-                      onClick={() => setSelectedProjectId(pId)}
-                      className="group flex flex-col justify-between rounded-md border border-border bg-surface-subtle/40 p-3.5 hover:border-brand/40 hover:bg-surface-subtle transition-colors cursor-pointer text-left"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-sm font-semibold text-text-primary group-hover:text-brand transition-colors truncate">
-                            {proj.name}
-                          </h4>
-                          {(() => {
-                            const isOwner = currentUserId !== "" && getEntityId(proj.owner) === currentUserId;
-                            const isHead = currentUserId !== "" && getEntityId(proj.projectHead) === currentUserId;
-                            const badge = isSuperAdmin ? "Super Admin" : isOwner ? "Owner" : isHead ? "Project Head" : "Member";
-                            return (
-                              <span className="rounded-md px-2 py-0.5 text-[12px] font-medium bg-surface text-text-secondary border border-border">
-                                {badge}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                        <p className="mt-1 line-clamp-1 text-[13px] text-text-secondary">
-                          {proj.description || "No description provided."}
-                        </p>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 border-t border-border-subtle flex items-center justify-between text-[12px]">
-                        <span className="text-text-secondary">
-                          {completed}/{projTasks.length} tasks
-                        </span>
-                        <span className="font-mono font-medium text-text-primary">
-                          {pct}%
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <DashboardProjectsList
+            projects={projects}
+            tasks={taskState.allTasks}
+            currentUser={effectiveUser}
+            onSelectProject={setSelectedProjectId}
+            title="Projects"
+            subtitle="Select a project to view tasks, members, and details"
+            emptyMessage='No projects created yet. Click "New project" above to create one.'
+          />
 
           {/* Tasks Workspace Section */}
           <section className="rounded-lg border border-border bg-surface p-4 sm:p-5 shadow-subtle">
@@ -467,6 +404,17 @@ export function AdminDashboard({ user }) {
               <div className="inline-flex rounded-md border border-border bg-surface-subtle p-0.5 text-[13px]">
                 <button
                   type="button"
+                  onClick={() => setViewMode("list")}
+                  className={`rounded px-3 py-1 font-medium transition-colors cursor-pointer ${
+                    viewMode === "list"
+                      ? "bg-surface text-text-primary shadow-subtle"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
                   onClick={() => setViewMode("kanban")}
                   className={`rounded px-3 py-1 font-medium transition-colors cursor-pointer ${
                     viewMode === "kanban"
@@ -475,17 +423,6 @@ export function AdminDashboard({ user }) {
                   }`}
                 >
                   Board
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("table")}
-                  className={`rounded px-3 py-1 font-medium transition-colors cursor-pointer ${
-                    viewMode === "table"
-                      ? "bg-surface text-text-primary shadow-subtle"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  Table
                 </button>
               </div>
             </div>
@@ -508,6 +445,7 @@ export function AdminDashboard({ user }) {
                 onUpdate={handleUpdateTask}
                 onDelete={handleDeleteTask}
                 onTaskClick={(t) => setSelectedTask(t)}
+                viewMode="list"
               />
             )}
           </section>

@@ -120,7 +120,7 @@ export function MessageComposer({
       : null;
 
   return (
-    <div className="relative border-t border-border bg-surface p-3 text-left">
+    <div className="relative border-t border-border bg-surface p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-left">
       {/* Sticker Picker Popover */}
       {stickerPickerOpen && (
         <StickerPicker
@@ -246,7 +246,7 @@ export function MessageComposer({
         <p className="mb-1.5 text-[12px] font-medium text-accent">{error}</p>
       )}
 
-      <form onSubmit={handleSubmit} className="flex items-end gap-2">
+      <form onSubmit={handleSubmit} className="flex items-end gap-1.5 sm:gap-2">
         <button
           type="button"
           data-sticker-toggle="true"
@@ -293,14 +293,14 @@ export function MessageComposer({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onBlur={() => onTyping?.(false)}
-          placeholder="Write a message... (Enter to send, Shift+Enter for new line)"
-          className="max-h-32 min-h-[36px] flex-1 resize-y rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-tertiary focus:border-brand transition-colors"
+          placeholder="Write a message..."
+          className="max-h-32 min-h-[36px] min-w-0 flex-1 resize-y rounded-md border border-border bg-surface px-2.5 sm:px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-tertiary focus:border-brand transition-colors"
         />
 
         <button
           type="submit"
           disabled={disabled || sending || !content.trim()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand hover:bg-brand-hover text-brand-text px-3.5 text-[13px] font-medium shadow-subtle transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-brand hover:bg-brand-hover text-brand-text px-3 sm:px-3.5 text-[13px] font-medium shadow-subtle transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
         >
           <SendIcon className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{sending ? "Sending" : "Send"}</span>

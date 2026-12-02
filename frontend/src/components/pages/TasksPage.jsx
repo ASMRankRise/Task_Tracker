@@ -21,16 +21,16 @@ export function TasksPage({ user }) {
   const { user: authUser } = useAuth();
   const effectiveUser = user || authUser;
 
-  const taskState = useTasks(effectiveUser, { limit: 100 });
+  const taskState = useTasks(effectiveUser, { limit: 20 });
   const { fetchTasks } = taskState;
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
-  const [viewMode, setViewMode] = useState("kanban");
+  const [viewMode, setViewMode] = useState("list");
 
   const handleViewModeChange = (mode) => {
     setViewMode(mode);
-    const targetLimit = mode === "kanban" ? 100 : 10;
+    const targetLimit = mode === "kanban" ? 100 : 20;
 
     if (taskState.limit !== targetLimit) {
       taskState.setLimit(targetLimit);
@@ -56,6 +56,7 @@ export function TasksPage({ user }) {
   };
 
   const isSuperAdmin = effectiveUser?.role === "superadmin";
+  const isElevated = effectiveUser?.role === "admin" || isSuperAdmin;
   const currentUserId = getEntityId(effectiveUser);
 
   const canUserCreateTaskInProject = useCallback(
@@ -103,7 +104,7 @@ export function TasksPage({ user }) {
     taskState.projectFilter,
   ]);
 
-  const canCreateTask = activePermittedProjects.length > 0;
+  const canCreateTask = isElevated || activePermittedProjects.length > 0;
 
   const handleOpenCreateModal = () => {
     if (!canCreateTask) return;
